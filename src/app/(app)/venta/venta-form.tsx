@@ -99,6 +99,7 @@ export function VentaForm({ productos, clientes, medios, arca = false }: { produ
       ok: r => {
         toast.success(`Venta #${r?.id} registrada: ${money(r?.total)}`)
         if (r?.factura) { const id = r.factura.id; toast.success(`${r.factura.nombre} autorizada por ARCA`, { action: { label: 'Ver', onClick: () => window.open(`/comprobante/${id}`, '_blank') } }) }
+        if (r?.errorTN) toast.error(`La venta se guardó pero no se actualizó el stock en Tienda Nube: ${r.errorTN}`, { duration: 15000 })
         if (r?.errorFactura) toast.error(`La venta se guardó pero no se pudo facturar: ${r.errorFactura}. Podés reintentar desde Ventas.`, { duration: 15000 })
         setItems([]); setClienteId(null); setTipoPrecio('publico'); setMedio('Efectivo'); setDescPct(''); setDescMonto('')
         setRecargoManual(null); setEnvio(''); setEntrega(''); setNotas(''); setFecha(ahoraLocal().replace(' ', 'T'))

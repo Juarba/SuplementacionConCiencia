@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Calculator, Download, Link2, RefreshCw, Upload, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  guardarConfig, tnImportar, tnProbar, tnAvisoActivar, tnAvisoDesactivar, tnProductos, tnPublicar, tnRecalcularCostos, tnUrlAutorizar, tnVincular, tnVincularAuto,
+  guardarConfig, tnImportar, tnProbar, tnAvisoActivar, tnAvisoDesactivar, tnProductos, tnPublicar, tnRecalcularCostos, tnTraerStock, tnUrlAutorizar, tnVincular, tnVincularAuto,
 } from '@/app/actions'
 import { useAccion } from '@/components/acciones'
 import { Campo, NativeSelect, PageHeader, Pill, Vacio } from '@/components/common'
@@ -127,6 +127,14 @@ export function TiendaNubeVista({ cfg, productos, callbackUrl, conectado, error 
                 <Button disabled={!conectada || !vinculados || pending} onClick={() => run(() => tnPublicar({ stock: pubStock, precio: pubPrecio }), { ok: r => r && setResPub(r) })}><Upload /> Publicar {vinculados} productos</Button>
               </div>
               {resPub && <div className="rounded-lg bg-muted p-3 text-sm">{resPub.ok} productos actualizados{resPub.errores.length ? ` · errores: ${resPub.errores.join(' · ')}` : ''}</div>}
+              <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+                <Button variant="outline" disabled={!conectada || !vinculados || pending}
+                  title="Pone en el sistema el stock que tiene Tienda Nube (queda como ajuste en los movimientos de stock)"
+                  onClick={() => { if (confirm(`¿Reemplazar el stock del sistema por el de Tienda Nube en los ${vinculados} productos vinculados?`)) run(tnTraerStock, { ok: r => r && toast.success(`${r.actualizados} productos ajustados · ${r.iguales} ya estaban iguales` + (r.sinDato.length ? ` · sin stock en TN: ${r.sinDato.join(', ')}` : ''), { duration: 15000 }) }) }}>
+                  <Download /> Traer stock de Tienda Nube
+                </Button>
+                <span className="text-xs text-muted-foreground">Al revés: deja en el sistema el stock de la tienda online.</span>
+              </div>
             </CardContent>
           </Card>
         </div>

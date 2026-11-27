@@ -81,7 +81,7 @@ export async function logout() {
 export async function registrarVenta(v: NuevaVenta & { facturar?: boolean }) {
   return accion(async () => {
     const r = await crearVenta({ ...v, origen: 'local', tn_order_id: null })
-    await TN.autoPublicar(r.productos)
+    const errorTN = await TN.autoPublicar(r.productos)
     // La venta ya quedó guardada: si falla la factura se avisa y se puede facturar después desde Ventas
     let factura: { id: number; nombre: string } | null = null, errorFactura: string | null = null
     if (v.facturar) {
@@ -90,7 +90,7 @@ export async function registrarVenta(v: NuevaVenta & { facturar?: boolean }) {
         factura = { id: c.id, nombre: `${nombreCbte(c.tipo)} ${numeroCbte(c.punto_venta, c.numero)}` }
       } catch (e) { errorFactura = (e as Error).message }
     }
-    return { ...r, factura, errorFactura }
+    return { ...r, factura, errorFactura, errorTN }
   })
 }
 
@@ -272,6 +272,7 @@ export const tnVincularAuto = async () => accion(TN.vincularAuto)
 export const tnImportar = async (desde: string) => accion(() => TN.importarOrdenes(desde))
 export const tnRecalcularCostos = async () => accion(TN.recalcularCostos)
 export const tnPublicar = async (opc: { stock: boolean; precio: boolean }) => accion(() => TN.publicar(null, opc))
+export const tnTraerStock = async () => accion(TN.traerStock)
 export async function tnVincular(productoId: number, tnProductId: number | null, tnVariantId: number | null) {
   return accion(async () => {
     await sql`update productos set tn_product_id = ${tnProductId}, tn_variant_id = ${tnVariantId} where id = ${productoId}`

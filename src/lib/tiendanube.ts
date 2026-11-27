@@ -3,7 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { sql } from './db'
 import { ahoraLocal, hoyLocal } from './format'
 import { getConfig } from './queries'
-import { crearVenta, ErrorUsuario } from './ventas'
+import { crearVenta, ErrorUsuario, moverStock } from './ventas'
 import type { Producto } from './types'
 import { NEGOCIO } from '@/negocio'
 
@@ -127,13 +127,44 @@ export async function publicar(ids: number[] | null, opc: { stock: boolean; prec
   return r
 }
 
-/** Después de vender o ingresar mercadería, si está activado, actualiza el stock en Tienda Nube */
-export async function autoPublicar(ids: number[]) {
-  if (!ids.length) return
+/**
+ * Lo contrario de publicar: pone en el sistema el stock que tiene Tienda Nube para cada producto vinculado.
+ * Cada diferencia queda como ajuste en los movimientos de stock. Las variantes sin control de stock en TN se saltean.
+ */
+export async function traerStock() {
+  const tnStock = new Map((await productosTN()).filter(v => v.stock != null).map(v => [v.tn_variant_id, Number(v.stock)]))
+  const prods = await sql<Producto[]>`select * from productos where tn_variant_id is not null`
+  const r = { actualizados: 0, iguales: 0, sinDato: [] as string[] }
+  await sql.begin(async tx => {
+    for (const p of prods) {
+      const s = tnStock.get(Number(p.tn_variant_id))
+      if (s == null) { r.sinDato.push(p.nombre); continue }
+      const dif = s - Number(p.stock)
+      if (!dif) { r.iguales++; continue }
+      await moverStock(tx, p.id, dif, 'Ajuste desde Tienda Nube')
+      r.actualizados++
+    }
+  })
+  return r
+}
+
+/**
+ * Después de vender o ingresar mercadería, si está activado, actualiza el stock en Tienda Nube.
+ * Devuelve un aviso si algo falló (la venta ya quedó guardada igual), o null si salió bien o está apagado.
+ */
+export async function autoPublicar(ids: number[]): Promise<string | null> {
+  if (!ids.length) return null
   const cfg = await getConfig()
-  if (cfg.tn_auto_stock !== '1' || !cfg.tn_token) return
-  try { await publicar(ids, { stock: true, precio: false }) }
-  catch (e) { console.error('No se pudo actualizar stock en Tienda Nube:', (e as Error).message) }
+  if (cfg.tn_auto_stock !== '1' || !cfg.tn_token) return null
+  try {
+    const r = await publicar(ids, { stock: true, precio: false })
+    if (!r.errores.length) return null
+    console.error('No se pudo actualizar stock en Tienda Nube:', r.errores)
+    return r.errores.join(' · ')
+  } catch (e) {
+    console.error('No se pudo actualizar stock en Tienda Nube:', (e as Error).message)
+    return (e as Error).message
+  }
 }
 
 type TnOrden = {
